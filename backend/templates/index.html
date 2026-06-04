@@ -182,6 +182,13 @@ function updateData(d){
   else{av.textContent='正常';ac.classList.remove('alarm-card');av.classList.remove('pulse')}
   document.getElementById('updateTime').textContent='最后更新: '+new Date().toLocaleTimeString('zh-CN');
 
+  // 同步阈值显示（输入框获得焦点时不覆盖，避免打断用户编辑）
+  if(d.tt!==undefined && document.activeElement!==document.getElementById('thrT')){document.getElementById('thrT').value=d.tt}
+  if(d.ht!==undefined && document.activeElement!==document.getElementById('thrH')){document.getElementById('thrH').value=d.ht}
+  if(d.dt!==undefined && document.activeElement!==document.getElementById('thrD')){document.getElementById('thrD').value=d.dt}
+  if(d.fm!==undefined && document.activeElement!==document.getElementById('thrFM')){document.getElementById('thrFM').value=d.fm}
+  if(d.fs!==undefined && document.activeElement!==document.getElementById('thrFS')){document.getElementById('thrFS').value=d.fs;document.getElementById('thrFSVal').textContent=d.fs+'%'}
+
   // 更新图表
   const now=new Date().toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
   historyData.t.push(d.t||0);historyData.h.push(d.h||0);historyData.d.push(d.d||-1);historyData.time.push(now);

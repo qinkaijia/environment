@@ -19,6 +19,11 @@ struct {
     int motion = 0;
     int fan = 0;
     int alarm = 0;
+    int tt = 35;
+    int ht = 80;
+    int dt = 10;
+    int fm = 0;
+    int fs = 0;
 } sensor;
 
 unsigned long lastPostTime = 0;
@@ -26,9 +31,9 @@ unsigned long lastPostTime = 0;
 void parseSerialJson(const String& line) {
     Serial.print("[RAW] ");
     Serial.println(line);
-    if (line.length() > 256) return;
+    if (line.length() > 512) return;
 
-    StaticJsonDocument<128> doc;
+    StaticJsonDocument<384> doc;
     DeserializationError err = deserializeJson(doc, line);
     if (err) {
         Serial.print("[JSON ERR] ");
@@ -36,12 +41,17 @@ void parseSerialJson(const String& line) {
         return;
     }
 
-    sensor.temp   = doc["t"] | sensor.temp;
-    sensor.hum    = doc["h"] | sensor.hum;
-    sensor.dist   = doc["d"] | sensor.dist;
-    sensor.motion = doc["m"] | sensor.motion;
-    sensor.fan    = doc["f"] | sensor.fan;
-    sensor.alarm  = doc["a"] | sensor.alarm;
+    sensor.temp   = doc["t"]  | sensor.temp;
+    sensor.hum    = doc["h"]  | sensor.hum;
+    sensor.dist   = doc["d"]  | sensor.dist;
+    sensor.motion = doc["m"]  | sensor.motion;
+    sensor.fan    = doc["f"]  | sensor.fan;
+    sensor.alarm  = doc["a"]  | sensor.alarm;
+    sensor.tt     = doc["tt"] | sensor.tt;
+    sensor.ht     = doc["ht"] | sensor.ht;
+    sensor.dt     = doc["dt"] | sensor.dt;
+    sensor.fm     = doc["fm"] | sensor.fm;
+    sensor.fs     = doc["fs"] | sensor.fs;
 }
 
 void sendData() {
@@ -54,15 +64,20 @@ void sendData() {
     HTTPClient http;
     http.setTimeout(3000);
 
-    StaticJsonDocument<128> doc;
-    doc["t"] = sensor.temp;
-    doc["h"] = sensor.hum;
-    doc["d"] = sensor.dist;
-    doc["m"] = sensor.motion;
-    doc["f"] = sensor.fan;
-    doc["a"] = sensor.alarm;
+    StaticJsonDocument<384> doc;
+    doc["t"]  = sensor.temp;
+    doc["h"]  = sensor.hum;
+    doc["d"]  = sensor.dist;
+    doc["m"]  = sensor.motion;
+    doc["f"]  = sensor.fan;
+    doc["a"]  = sensor.alarm;
+    doc["tt"] = sensor.tt;
+    doc["ht"] = sensor.ht;
+    doc["dt"] = sensor.dt;
+    doc["fm"] = sensor.fm;
+    doc["fs"] = sensor.fs;
 
-    char jsonBuf[128];
+    char jsonBuf[384];
     serializeJson(doc, jsonBuf, sizeof(jsonBuf));
 
     Serial.print("[HTTP] POST -> ");
@@ -98,10 +113,10 @@ void fetchAndSendThreshold() {
 
     if (code == 200) {
         String resp = http.getString();
-        StaticJsonDocument<256> thrDoc;
+        StaticJsonDocument<384> thrDoc;
         DeserializationError err = deserializeJson(thrDoc, resp);
         if (!err) {
-            StaticJsonDocument<256> cmdDoc;
+            StaticJsonDocument<384> cmdDoc;
             cmdDoc["cmd"] = "set";
             if (thrDoc.containsKey("t"))  cmdDoc["t"]  = thrDoc["t"];
             if (thrDoc.containsKey("h"))  cmdDoc["h"]  = thrDoc["h"];
@@ -109,7 +124,7 @@ void fetchAndSendThreshold() {
             if (thrDoc.containsKey("fm")) cmdDoc["fm"] = thrDoc["fm"];
             if (thrDoc.containsKey("fs")) cmdDoc["fs"] = thrDoc["fs"];
 
-            char buf[256];
+            char buf[384];
             serializeJson(cmdDoc, buf, sizeof(buf));
             Serial.print("[UART TX] ");
             Serial.println(buf);
@@ -143,18 +158,16 @@ void setup() {
 }
 
 void loop() {
-    // 读取串口数据
     while (Serial.available()) {
         char c = Serial.read();
         if (c == '\n') {
             parseSerialJson(serialBuffer);
             serialBuffer = "";
-        } else if (c != '\r' && serialBuffer.length() < 256) {
+        } else if (c != '\r' && serialBuffer.length() < 512) {
             serialBuffer += c;
         }
     }
 
-    // 每 1 秒发送一次数据
     unsigned long now = millis();
     if (now - lastPostTime >= 1000) {
         lastPostTime = now;
